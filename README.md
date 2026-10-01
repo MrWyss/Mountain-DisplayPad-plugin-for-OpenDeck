@@ -8,7 +8,9 @@
 
 An [OpenDeck](https://github.com/nekename/OpenDeck) plugin for the [Mountain DisplayPad](https://mountain.gg/keypads/displaypad/) — a 6×2 LCD button pad.
 
-Written in Rust. Supports Windows and Linux. A macOS build is also produced, but it is **experimental and completely untested** — use at your own risk.
+Written in Rust. Release packages include x86-64 and ARM64 binaries for Windows,
+Linux, and macOS. The macOS builds and DisplayPad hardware access on Windows ARM64
+are **experimental and untested** — use them at your own risk.
 
 > [!WARNING]
 > **This project was 100% vibecoded.** The author has no prior experience with Rust or OpenDeck's plugin system. The entire codebase — including the HID protocol implementation, the OpenDeck integration, and everything in between — was written through AI-assisted prompting. It works, but proceed with the appropriate level of caution.
@@ -44,7 +46,8 @@ cargo test --workspace
 
 ### Cross-platform build (Docker)
 
-Builds Linux and Windows binaries and packages them as a `.sdPlugin` zip:
+Builds local x86-64 Linux and Windows binaries and packages them as a
+`.sdPlugin` zip:
 
 ```sh
 docker build -t opendeck-devcontainer .devcontainer/
@@ -54,7 +57,10 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace opendeck-devcontainer bash 
 The plugin zip is output to `dist/`.
 
 > [!NOTE]
-> The local Docker build produces Linux and Windows binaries only. The macOS binary cannot be cross-compiled from Linux (it requires the proprietary macOS SDK) and is built solely by the GitHub Actions release workflow on a macOS runner.
+> The local Docker build produces x86-64 Linux and Windows binaries only. Tagged
+> GitHub releases build one universal plugin ZIP containing x86-64 and ARM64
+> binaries for Linux, Windows, and macOS. OpenDeck selects the matching binary
+> using the manifest's `CodePaths` map.
 
 ## Running Tests
 

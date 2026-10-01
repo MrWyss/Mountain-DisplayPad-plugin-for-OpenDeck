@@ -13,11 +13,14 @@ mkdir -p "$PKG"
 
 echo "=== Building Linux release ==="
 cargo build --workspace --release
-cp target/release/adapter "$PKG/opendeck-displaypad-linux"
+mkdir -p "$PKG/x86_64-unknown-linux-gnu"
+cp target/release/adapter "$PKG/x86_64-unknown-linux-gnu/opendeck-displaypad"
 
 echo "=== Building Windows release (cross-compile) ==="
 cargo build --workspace --release --target x86_64-pc-windows-gnu
-cp target/x86_64-pc-windows-gnu/release/adapter.exe "$PKG/opendeck-displaypad-win.exe"
+mkdir -p "$PKG/x86_64-pc-windows-msvc"
+cp target/x86_64-pc-windows-gnu/release/adapter.exe \
+  "$PKG/x86_64-pc-windows-msvc/opendeck-displaypad.exe"
 
 # Copy plugin metadata and assets
 cp manifest.json "$PKG/"

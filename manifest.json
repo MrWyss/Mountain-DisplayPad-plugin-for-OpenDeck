@@ -3,11 +3,19 @@
   "Description": "Mountain DisplayPad plugin for OpenDeck",
   "Author": "Vibe coded by MrWyss",
   "Manufacturer": "MOUNTAIN",
-  "Version": "0.1.0",
+  "Version": "0.1.1",
   "PluginUUID": "com.vibecodedbymrwyss.plugins.displaypad",
-  "CodePathLin": "opendeck-displaypad-linux",
-  "CodePathMac": "opendeck-displaypad-mac",
-  "CodePathWin": "opendeck-displaypad-win.exe",
+  "CodePaths": {
+    "x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/opendeck-displaypad",
+    "aarch64-unknown-linux-gnu": "aarch64-unknown-linux-gnu/opendeck-displaypad",
+    "x86_64-pc-windows-msvc": "x86_64-pc-windows-msvc/opendeck-displaypad.exe",
+    "aarch64-pc-windows-msvc": "aarch64-pc-windows-msvc/opendeck-displaypad.exe",
+    "x86_64-apple-darwin": "x86_64-apple-darwin/opendeck-displaypad",
+    "aarch64-apple-darwin": "aarch64-apple-darwin/opendeck-displaypad"
+  },
+  "CodePathLin": "x86_64-unknown-linux-gnu/opendeck-displaypad",
+  "CodePathMac": "x86_64-apple-darwin/opendeck-displaypad",
+  "CodePathWin": "x86_64-pc-windows-msvc/opendeck-displaypad.exe",
   "Icon": "assets/icon",
   "Category": "Hardware",
   "OS": [

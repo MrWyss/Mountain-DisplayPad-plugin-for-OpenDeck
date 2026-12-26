@@ -26,6 +26,23 @@ pub const HEADER_SIZE: usize = 306;
 pub const VENDOR_ID: u16 = 0x3282;
 pub const PRODUCT_IDS: [u16; 1] = [0x0009];
 
+// Interface 3 carries a 64-byte command plus the host-side HID report ID.
+// Base Camp sends 12 03 00 00 PP and the pad echoes it on endpoint 0x83.
+const COMMAND_SIZE: usize = 1 + 64;
+const BRIGHTNESS_COMMAND: u8 = 0x12;
+const BRIGHTNESS_VARIANT: u8 = 0x03;
+const BRIGHTNESS_STEP: u8 = 25;
+
+fn brightness_report(percent: u8) -> [u8; COMMAND_SIZE] {
+    // Intermediate slider values can leave the backlight unchanged.
+    let level = (percent.min(100) + BRIGHTNESS_STEP / 2) / BRIGHTNESS_STEP * BRIGHTNESS_STEP;
+    let mut report = [0; COMMAND_SIZE];
+    let payload = &mut report[1..];
+    payload[..2].copy_from_slice(&[BRIGHTNESS_COMMAND, BRIGHTNESS_VARIANT]);
+    payload[4] = level;
+    report
+}
+
 // Default INIT and IMG messages (hex strings from Python repo)
 const INIT_MSG_STR: &str = "00118000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
 const IMG_MSG_STR: &str = "0021000000FF3d00006565000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
@@ -300,6 +317,8 @@ pub struct DisplayPad {
     on_error: Arc<Mutex<Option<ErrCallback>>>,
     connected: Arc<Mutex<bool>>,
 
+    pending_brightness: Arc<Mutex<Option<u8>>>,
+
     // Transfer queue and state
     queue: Arc<Mutex<std::collections::VecDeque<QueueRequest>>>,
     transfer_state: Arc<Mutex<TransferState>>,
@@ -311,6 +330,11 @@ struct QueueRequest {
 }
 
 impl DisplayPad {
+    /// Request the nearest Base Camp backlight level on the next idle cycle.
+    pub fn set_brightness(&self, percent: u8) {
+        *self.pending_brightness.lock().unwrap() = Some(percent);
+    }
+
     /// Create and connect to the first available DisplayPad. Starts a listener thread
     /// and sends the INIT message to put the device into ready state.
     pub fn new() -> Result<Self, String> {
@@ -377,6 +401,7 @@ impl DisplayPad {
             on_up: Arc::new(Mutex::new(None)),
             on_error: Arc::new(Mutex::new(None)),
             connected: Arc::new(Mutex::new(true)),
+            pending_brightness: Arc::new(Mutex::new(None)),
             queue: Arc::new(Mutex::new(std::collections::VecDeque::new())),
             transfer_state: Arc::new(Mutex::new(TransferState::Initializing)),
         };
@@ -389,6 +414,7 @@ impl DisplayPad {
         // Linux behave like Windows. While idle it polls for button/INIT reports;
         // when a transfer is queued it runs the write/read handshake to completion.
         {
+            let pending_brightness = dp.pending_brightness.clone();
             let display_handle = dp.display.clone();
             let device_handle = dp.device.clone();
             let key_state = dp.key_state.clone();
@@ -405,6 +431,7 @@ impl DisplayPad {
                 // If the device hasn't completed it within 1s, we re-send INIT —
                 // exactly like the Python reference's threading.Timer(1.0, reset_device).
                 let mut transfer_start: Option<std::time::Instant> = None;
+                let mut last_brightness = None;
                 // Throttle for INIT re-sends while in the Initializing state.
                 let mut last_init: Option<std::time::Instant> = None;
 
@@ -429,6 +456,7 @@ impl DisplayPad {
                                 Self::process_buttons(&buf[..len], &key_state, &on_down, &on_up);
                             } else if b0 == 0x11 {
                                 // INIT acknowledged — device is ready.
+                                last_brightness = None;
                                 *transfer_state.lock().unwrap() = TransferState::Idle;
                             } else if b0 == 0x21 && len >= 3 && buf[1] == 0x00 {
                                 if buf[2] == 0x00 {
@@ -472,6 +500,23 @@ impl DisplayPad {
                     let state_now = transfer_state.lock().unwrap().clone();
                     match state_now {
                         TransferState::Idle => {
+                            // Only the listener writes commands. Never interrupt an image
+                            // transfer, and keep only the latest slider position.
+                            let percent = pending_brightness.lock().unwrap().take();
+                            if let Some(percent) = percent {
+                                let report = brightness_report(percent);
+                                if last_brightness != Some(report) {
+                                    let result = device_handle.lock().unwrap().write(&report);
+                                    match result {
+                                        Ok(()) => last_brightness = Some(report),
+                                        Err(err) => {
+                                            eprintln!("DisplayPad brightness write failed: {err}")
+                                        }
+                                    }
+                                    // Give the listener a chance to read the echo before the next image.
+                                    continue;
+                                }
+                            }
                             let key = queue.lock().unwrap().front().map(|r| r.key_index);
                             if let Some(key) = key {
                                 *transfer_state.lock().unwrap() = TransferState::Transferring;
@@ -941,6 +986,22 @@ impl DisplayPad {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn brightness_matches_base_camp_reports() {
+        let mut expected = [0; 65];
+        expected[..6].copy_from_slice(&[0, 0x12, 0x03, 0, 0, 0]);
+        for percent in 0..=u8::MAX {
+            expected[5] = match percent {
+                0..=12 => 0,
+                13..=37 => 25,
+                38..=62 => 50,
+                63..=87 => 75,
+                _ => 100,
+            };
+            assert_eq!(brightness_report(percent), expected, "input {percent}");
+        }
+    }
 
     #[test]
     fn test_index_of() {

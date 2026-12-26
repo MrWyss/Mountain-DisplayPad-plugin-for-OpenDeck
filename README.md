@@ -8,6 +8,8 @@
 
 An [OpenDeck](https://github.com/nekename/OpenDeck) plugin for the [Mountain DisplayPad](https://mountain.gg/keypads/displaypad/) — a 6×2 LCD button pad.
 
+The OpenDeck brightness slider rounds to the nearest level used by Mountain Base Camp (0%, 25%, 50%, 75% or 100%).
+
 Written in Rust. Release packages include x86-64 and ARM64 binaries for Windows,
 Linux, and macOS. The macOS builds and DisplayPad hardware access on Windows ARM64
 are **experimental and untested** — use them at your own risk.

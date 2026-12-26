@@ -368,10 +368,9 @@ impl global_events::GlobalEventHandler for MyGlobalHandler {
         if event.device != device_id() {
             return Ok(());
         }
-        log::info!(
-            "Brightness set to {} (not supported by hardware)",
-            event.brightness
-        );
+        if let Some(dp) = DISPLAYPAD.lock().unwrap().as_ref() {
+            dp.set_brightness(event.brightness);
+        }
         Ok(())
     }
 
